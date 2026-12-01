@@ -30,10 +30,11 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
 <p id="setupMsg" class="notice">These connection details are saved on this device only. The public anon key is designed for browser use; database security must be enforced by Supabase RLS and functions.</p>
 </section>
 <section id="login" class="card login hidden">
-<h2>Secure sign in</h2><p class="muted">Sign in using the email and password provisioned for your WPIK account.</p>
+<h2>Secure sign in</h2><p class="muted">Sign in to your WPIK account, or create an account if you are new.</p>
+<label>Display name (for new accounts)</label><input id="displayName" autocomplete="name" placeholder="Your name">
 <label>Email address</label><input id="email" type="email" autocomplete="username">
 <label>Password</label><input id="password" type="password" autocomplete="current-password">
-<div class="actions"><button class="gold" id="signin">Sign in</button><button id="changeConfig" type="button">Connection settings</button></div>
+<div class="actions"><button class="gold" id="signin">Sign in</button><button id="signup" type="button">Create account</button><button id="changeConfig" type="button">Connection settings</button></div>
 <p id="loginMsg" class="notice hidden"></p>
 </section>
 <section id="app" class="hidden">
@@ -54,7 +55,8 @@ async function connect(){let c=config();if(!c){$('projectUrl').value='';$('anonK
 try{sb=window.supabase.createClient(c.url,c.key);let {data,error}=await sb.auth.getSession();if(error)throw error;if(data.session){session=data.session;await loadProfile();show('app');await render()}else show('login')}catch(e){$('setupMsg').textContent=e.message;show('setup')}}
 $('saveConfig').onclick=()=>{let url=$('projectUrl').value.trim().replace(/\/$/,''),key=$('anonKey').value.trim();if(!/^https:\/\/.+\.supabase\.co$/.test(url)||!key){$('setupMsg').textContent='Enter a valid Supabase project URL and publishable/anon key.';return}localStorage.setItem('wpik-supabase-config',JSON.stringify({url,key}));connect()};
 $('changeConfig').onclick=()=>{let c=config();$('projectUrl').value=c?.url||'';$('anonKey').value=c?.key||'';show('setup')};
-$('signin').onclick=login;$('password').onkeydown=e=>{if(e.key==='Enter')login()};
+$('signin').onclick=login;$('signup').onclick=signup;$('password').onkeydown=e=>{if(e.key==='Enter')login()};
+async function signup(){let msg=$('loginMsg');msg.classList.remove('hidden','error','success');let email=$('email').value.trim(),password=$('password').value,displayName=$('displayName').value.trim();if(!email||password.length<8){msg.textContent='Enter your email and a password with at least 8 characters.';msg.classList.add('error');return}try{msg.textContent='Creating account…';let {data,error}=await sb.auth.signUp({email,password,options:{data:{display_name:displayName}}});if(error)throw error;if(data.session){session=data.session;await loadProfile();show('app');await render()}else{msg.textContent='Account created. Check your email for a confirmation message, then return here to sign in. New accounts start with restricted client access until the CEO role is assigned.';msg.classList.add('success')}}catch(e){msg.textContent=e.message;msg.classList.add('error')}}
 async function login(){let msg=$('loginMsg');msg.classList.remove('hidden','error');msg.textContent='Signing in…';try{let {data,error}=await sb.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});if(error)throw error;session=data.session;await loadProfile();show('app');await render()}catch(e){msg.textContent=e.message;msg.classList.add('error')}}
 $('logout').onclick=async()=>{await sb.auth.signOut();session=null;profile=null;show('login')};
 async function loadProfile(){let {data,error}=await sb.from('user_profiles').select('user_id,role,client_id,display_name').eq('user_id',session.user.id).single();if(error)throw error;profile=data;let a=await sb.from('transaction_accounts').select('*').order('code');if(a.error)throw a.error;accounts=a.data||[]}
