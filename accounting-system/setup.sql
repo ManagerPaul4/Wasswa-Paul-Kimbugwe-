@@ -46,7 +46,6 @@ alter table public.journal_entries enable row level security;
 alter table public.journal_lines enable row level security;
 alter table public.customers enable row level security;
 alter table public.suppliers enable row level security;
-alter table public.cashbook enable row level security;
 alter table public.invoices enable row level security;
 alter table public.purchases enable row level security;
 drop policy if exists "Signed-in users can read accounts" on public.accounts;
@@ -61,8 +60,20 @@ drop policy if exists "Users manage own customers" on public.customers;
 create policy "Users manage own customers" on public.customers for all to authenticated using (auth.uid()=user_id) with check (auth.uid()=user_id);
 drop policy if exists "Users manage own suppliers" on public.suppliers;
 create policy "Users manage own suppliers" on public.suppliers for all to authenticated using (auth.uid()=user_id) with check (auth.uid()=user_id);
-drop policy if exists "Users manage own cashbook" on public.cashbook;
-create policy "Users manage own cashbook" on public.cashbook for all to authenticated using (auth.uid()=user_id) with check (auth.uid()=user_id);
+-- The existing cashbook object in this project may be a VIEW. Only enable RLS
+-- and create a policy when cashbook is an actual table/partitioned table.
+do $
+begin
+ if exists (
+   select 1 from pg_class c
+   join pg_namespace n on n.oid=c.relnamespace
+   where n.nspname='public' and c.relname='cashbook' and c.relkind in ('r','p')
+ ) then
+   execute 'alter table public.cashbook enable row level security';
+   execute 'drop policy if exists "Users manage own cashbook" on public.cashbook';
+   execute 'create policy "Users manage own cashbook" on public.cashbook for all to authenticated using (auth.uid()=user_id) with check (auth.uid()=user_id)';
+ end if;
+end $;
 drop policy if exists "Users manage own invoices" on public.invoices;
 create policy "Users manage own invoices" on public.invoices for all to authenticated using (auth.uid()=user_id) with check (auth.uid()=user_id);
 drop policy if exists "Users manage own purchases" on public.purchases;
