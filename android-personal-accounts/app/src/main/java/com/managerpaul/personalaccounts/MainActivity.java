@@ -13,58 +13,66 @@ import android.net.Uri;
 public class MainActivity extends Activity {
     private static final String APP_URL =
         "https://managerpaul4.github.io/Wasswa-Paul-Kimbugwe-/personal-accounts/";
+    private WebView webView;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        WebView web = new WebView(this);
-        web.getSettings().setJavaScriptEnabled(true);
-        web.getSettings().setDomStorageEnabled(true);
-        web.getSettings().setDatabaseEnabled(true);
-        web.getSettings().setAllowFileAccess(false);
-        web.getSettings().setAllowContentAccess(false);
-        web.getSettings().setMixedContentMode(android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        webView = new WebView(this);
+        webView.getSettings().setJavaScriptEnabled(true);
+        webView.getSettings().setDomStorageEnabled(true);
+        webView.getSettings().setDatabaseEnabled(true);
+        webView.getSettings().setAllowFileAccess(false);
+        webView.getSettings().setAllowContentAccess(false);
+        webView.getSettings().setMixedContentMode(android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         CookieManager cookies = CookieManager.getInstance();
         cookies.setAcceptCookie(true);
-        cookies.setAcceptThirdPartyCookies(web, true);
-        web.setWebChromeClient(new WebChromeClient());
-        web.setWebViewClient(new WebViewClient() {
+        cookies.setAcceptThirdPartyCookies(webView, true);
+        webView.setWebChromeClient(new WebChromeClient());
+        webView.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
+                String scheme = uri.getScheme() == null ? "" : uri.getScheme();
                 String host = uri.getHost() == null ? "" : uri.getHost();
-                if (host.equals("managerpaul4.github.io") || host.endsWith(".supabase.co")) {
+                if ("https".equalsIgnoreCase(scheme) &&
+                        (host.equals("managerpaul4.github.io") || host.endsWith(".supabase.co"))) {
                     return false;
                 }
-                startActivity(new Intent(Intent.ACTION_VIEW, uri));
+                if ("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme)) {
+                    startActivity(new Intent(Intent.ACTION_VIEW, uri));
+                    return true;
+                }
                 return true;
             }
         });
-        setContentView(web);
+        setContentView(webView);
         if (savedInstanceState == null) {
-            web.loadUrl(APP_URL);
-        } else {
-            web.restoreState(savedInstanceState);
+            webView.loadUrl(APP_URL);
+        } else if (webView.restoreState(savedInstanceState) == null) {
+            webView.loadUrl(APP_URL);
         }
     }
 
     @Override
     protected void onSaveInstanceState(Bundle outState) {
-        WebView web = (WebView) findViewById(android.R.id.content);
-        if (web != null && web.getChildCount() > 0 && web.getChildAt(0) instanceof WebView) {
-            ((WebView) web.getChildAt(0)).saveState(outState);
-        }
+        if (webView != null) webView.saveState(outState);
         super.onSaveInstanceState(outState);
     }
 
     @Override
     public void onBackPressed() {
-        WebView web = (WebView) findViewById(android.R.id.content);
-        if (web != null && web.getChildCount() > 0 && web.getChildAt(0) instanceof WebView
-                && ((WebView) web.getChildAt(0)).canGoBack()) {
-            ((WebView) web.getChildAt(0)).goBack();
-        } else {
-            super.onBackPressed();
+        if (webView != null && webView.canGoBack()) webView.goBack();
+        else super.onBackPressed();
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (webView != null) {
+            webView.stopLoading();
+            webView.destroy();
+            webView = null;
         }
+        super.onDestroy();
     }
 }
