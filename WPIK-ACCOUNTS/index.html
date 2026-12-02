@@ -57,11 +57,13 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
 const $=id=>document.getElementById(id);let sb=null,session=null,profile=null,accounts=[],current='Dashboard';
 const money=n=>'UGX '+Number(n||0).toLocaleString('en-UG',{minimumFractionDigits:2,maximumFractionDigits:2});
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const config=()=>JSON.parse(localStorage.getItem('wpik-supabase-config')||JSON.stringify({url:'https://kahmitfvdrmkkgkorolp.supabase.co',key:'sb_publishable_mZdd4zYooLx5qAwH5kgElg_axBc9Ux_'}));
+// Fixed production connection: bundled with the published app so it survives browser storage clearing and device changes.
+const FIXED_SUPABASE_CONFIG=Object.freeze({url:'https://kahmitfvdrmkkgkorolp.supabase.co',key:'sb_publishable_mZdd4zYooLx5qAwH5kgElg_axBc9Ux_'});
+const config=()=>FIXED_SUPABASE_CONFIG;
 function show(id){['setup','login','app'].forEach(x=>$(x).classList.toggle('hidden',x!==id))}
 async function connect(){let c=config();if(!c){$('projectUrl').value='';$('anonKey').value='';show('setup');return}
 try{sb=window.supabase.createClient(c.url,c.key);let {data,error}=await sb.auth.getSession();if(error)throw error;if(data.session){session=data.session;await loadProfile();show('app');await render()}else show('login')}catch(e){$('setupMsg').textContent=e.message;show('setup')}}
-$('saveConfig').onclick=()=>{let url=$('projectUrl').value.trim().replace(/\/$/,''),key=$('anonKey').value.trim();if(!/^https:\/\/.+\.supabase\.co$/.test(url)||!key){$('setupMsg').textContent='Enter a valid Supabase project URL and publishable/anon key.';return}localStorage.setItem('wpik-supabase-config',JSON.stringify({url,key}));connect()};
+$('saveConfig').onclick=()=>connect();
 
 $('signinAdmin').onclick=()=>login('admin');$('signinClient').onclick=()=>login('client');$('password').onkeydown=e=>{if(e.key==='Enter')login('admin')};$('clientPassword').onkeydown=e=>{if(e.key==='Enter')login('client')};
 async function signup(){let msg=$('loginMsg');msg.classList.remove('hidden','error','success');let identifier=$('email').value.trim(),email=identifier.toLowerCase()==='iankimera5'?'zefanous5@gmail.com':identifier.toLowerCase()==='managerpaul4'?'wasswapaulian@gmail.com':identifier,password=$('password').value;if(!email.includes('@')||password.length<8){msg.textContent='Enter your email and a password with at least 8 characters.';msg.classList.add('error');return}try{msg.textContent='Creating account…';let {data,error}=await sb.auth.signUp({email,password});if(error)throw error;if(data.session){session=data.session;await loadProfile();show('app');await render()}else{msg.textContent='Account created. Check your email for a confirmation message, then return here to sign in. Only pre-authorized manager accounts can register here. The General Manager creates client accounts.';msg.classList.add('success')}}catch(e){msg.textContent=e.message;msg.classList.add('error')}}
@@ -101,11 +103,10 @@ try{msg.textContent='Saving draft…';let number=String(Date.now());let {data,er
 
 
 async function connectionSettings(v){
-if(profile.role!=='ceo')throw new Error('Only the General Manager can change connection settings.');
-let c=config();
-v.innerHTML='<div class="card"><h3>System Connection Settings</h3><p class="muted">Manage the Supabase project connection from inside the General Manager account. Use only the project URL and public publishable/anon key. Never enter a service-role key.</p><label>Supabase project URL</label><input id="ceoProjectUrl" inputmode="url" placeholder="https://your-project.supabase.co"><label>Supabase publishable / anon key</label><input id="ceoAnonKey" autocomplete="off" placeholder="Public anon key"><div class="actions"><button class="gold" id="saveCeoConnection" type="button">Save connection</button></div><p id="ceoConnectionMsg" class="notice hidden"></p></div>';
-$('ceoProjectUrl').value=c?.url||'';$('ceoAnonKey').value=c?.key||'';
-$('saveCeoConnection').onclick=()=>{let url=$('ceoProjectUrl').value.trim().replace(/\/$/,''),key=$('ceoAnonKey').value.trim(),msg=$('ceoConnectionMsg');msg.classList.remove('hidden','error','success');if(!/^https:\/\/.+\.supabase\.co$/.test(url)||!key){msg.textContent='Enter a valid Supabase project URL and public publishable/anon key.';msg.classList.add('error');return}localStorage.setItem('wpik-supabase-config',JSON.stringify({url,key}));msg.textContent='Connection settings saved. Reconnecting…';connect()};
+if(profile.role!=='ceo')throw new Error('Only the General Manager can view connection settings.');
+const c=config();
+v.innerHTML='<div class="card"><h3>Permanent System Connection</h3><p class="notice success">The Supabase connection is fixed in the published system and loads automatically whenever the app opens. It is not dependent on this device\'s browser storage.</p><label>Connected Supabase project</label><input value="'+esc(c.url)+'" readonly><p class="muted">Connection key is securely kept as the app\'s public publishable key. No service-role key is stored in the browser.</p><div class="actions"><button class="gold" id="reconnectFixed" type="button">Reconnect fixed system connection</button></div><p id="ceoConnectionMsg" class="notice hidden"></p></div>';
+$('reconnectFixed').onclick=async()=>{let msg=$('ceoConnectionMsg');msg.classList.remove('hidden','error','success');msg.textContent='Reconnecting to the fixed Supabase project…';try{await connect();msg.textContent='Connection reload requested. The fixed project settings remain saved in the published system.';msg.classList.add('success')}catch(e){msg.textContent=e.message;msg.classList.add('error')}};
 }
 
 async function createClientPage(v){
